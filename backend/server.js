@@ -101,7 +101,7 @@ app.delete("/api/productos/:id", requiereAdmin, (req, res) => {
 
 app.post("/api/simular/turno", async (req, res) => {
   try {
-    const { nivel, escenario, producto, transcripcion, nombreVendedor, generoProspecto } = req.body || {};
+    const { nivel, escenario, producto, transcripcion, nombreVendedor, generoProspecto, nombreProspecto } = req.body || {};
     if (!producto || !transcripcion) return res.status(400).json({ error: "Faltan datos" });
     const mensajes = promptTurno({
       nivel: nivel || 2,
@@ -110,6 +110,7 @@ app.post("/api/simular/turno", async (req, res) => {
       transcripcion,
       nombreVendedor: nombreVendedor || "",
       generoProspecto: generoProspecto || "mujer",
+      nombreProspecto: nombreProspecto || "",
     });
     const texto = await ai.generarTexto(mensajes, { maxTokens: 220 });
     res.json({ texto });

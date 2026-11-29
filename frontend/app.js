@@ -229,7 +229,7 @@ function iniciarLlamada(opts){
   if(temporizadorEnvio){ clearTimeout(temporizadorEnvio); temporizadorEnvio = null; }
   bufferTranscripcion = "";
   recognizer && recognizer.stop && recognizer.stop();
-  STATE.call = {active:true, mensajes:[], escenario:opts.escenario, nivel:opts.nivel, producto:opts.producto, escuchando:false, procesando:false, evaluando:false, resultado:null, caption:""};
+  STATE.call = {active:true, mensajes:[], escenario:opts.escenario, nivel:opts.nivel, producto:opts.producto, nombreProspecto:opts.nombreProspecto||"", escuchando:false, procesando:false, evaluando:false, resultado:null, caption:""};
   render();
 }
 
@@ -239,7 +239,8 @@ async function turnoProspecto(){
   try{
     const r = await api("/api/simular/turno", {method:"POST", body: JSON.stringify({
       nivel: call.nivel, escenario: call.escenario, producto: call.producto, transcripcion: call.mensajes,
-      nombreVendedor: STATE.nombre || "", generoProspecto: STATE.vozGenero || "mujer"
+      nombreVendedor: STATE.nombre || "", generoProspecto: STATE.vozGenero || "mujer",
+      nombreProspecto: call.nombreProspecto || ""
     })});
     call.mensajes.push({rol:"prospecto", texto:r.texto});
     call.procesando = false; render();
@@ -527,6 +528,8 @@ function renderSimular(){
           </select>
         </div>
       </div>
+      <label>Nombre del cliente/prospecto (opcional)</label>
+      <input id="txtNombreProspecto" placeholder="Ej: Juliana Restrepo — si lo dejas vacío, la IA inventa uno">
       <label>Describe brevemente el escenario</label>
       <textarea id="txtEscenario" rows="3" placeholder="Ej: Gerente de planta de una empresa de manufactura, interesado en SOLIDWORKS Simulation porque tuvo una falla estructural en un diseño reciente."></textarea>
       <button class="btn" id="btnIniciar">Iniciar llamada</button>
@@ -546,8 +549,9 @@ function renderSimular(){
       const vozGenero = $("#selVoz",card).value;
       STATE.vozGenero = vozGenero;
       localStorage.setItem("sim7arc_vozGenero", vozGenero);
+      const nombreProspecto = $("#txtNombreProspecto",card).value.trim();
       const escenario = $("#txtEscenario",card).value.trim() || ("Prospecto interesado en "+producto+", generado libremente por la IA según el nivel elegido.");
-      iniciarLlamada({producto, nivel, escenario});
+      iniciarLlamada({producto, nivel, escenario, nombreProspecto});
     };
     wrap.appendChild(card);
     return wrap;
@@ -555,6 +559,7 @@ function renderSimular(){
 
   wrap.appendChild(el(`<div class="card">
     <h3>${escapeHtml(call.producto)} · Nivel ${call.nivel} <span class="small">(${escapeHtml(call.escenario)})</span></h3>
+    ${call.nombreProspecto ? '<p class="small" style="margin-top:4px;">Cliente: <b>'+escapeHtml(call.nombreProspecto)+'</b></p>' : ''}
   </div>`));
 
   if(call.resultado){

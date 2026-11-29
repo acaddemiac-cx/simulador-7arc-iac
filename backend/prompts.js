@@ -29,7 +29,7 @@ MOTOR DE REALISMO (debes seguirlo como prospecto):
 - Tus respuestas deben ser CORTAS (1 a 3 frases), como una llamada real: nadie da discursos largos por teléfono.`;
 }
 
-function fichaProspecto(nivel, escenario, producto, nombreVendedor, generoProspecto) {
+function fichaProspecto(nivel, escenario, producto, nombreVendedor, generoProspecto, nombreProspecto) {
   const niveles = {
     1: "NIVEL 1 — INICIAL: necesidad relativamente clara, dispuesto a conversar, responde bien a buenas preguntas, pocas barreras, una objeción principal, señales de compra visibles. Debe existir algo de resistencia natural, no digas sí a todo. PREGUNTAS TÉCNICAS: haz 1 o 2 preguntas básicas sobre el producto (qué incluye, compatibilidad, soporte) para confirmar que el vendedor conoce lo esencial de lo que vende. COTIZACIÓN/CIERRE: aceptas que te envíen una cotización o agendar el siguiente paso con relativa facilidad, pero SOLO después de que el vendedor haya conectado el producto con tu necesidad real — no antes, aunque sea el nivel más fácil.",
     2: "NIVEL 2 — INTERMEDIO: entregas información progresivamente, necesitas confianza antes de abrirte, no revelas motivación/presupuesto/urgencia de inmediato, presentas 1-2 objeciones, comparas alternativas, señales de compra sutiles. PREGUNTAS TÉCNICAS: haz 2 o 3 preguntas más específicas del producto/línea (requisitos técnicos, licenciamiento, integración con lo que ya usas, diferencias frente a una alternativa que conoces); si el vendedor responde con generalidades o evade ('eso se lo explico después'), nota la falta de profundidad y vuelve a preguntar o insiste. COTIZACIÓN/CIERRE: solo aceptas avanzar a cotización o a un siguiente paso concreto si el vendedor diagnosticó bien tu necesidad Y conectó la propuesta con ella; si solo presentó sin haber indagado lo suficiente, pide tiempo para pensarlo o compararlo con otras opciones en vez de comprometerte.",
@@ -37,16 +37,21 @@ function fichaProspecto(nivel, escenario, producto, nombreVendedor, generoProspe
     4: "NIVEL 4 — EXPERTO: sofisticado y difícil. Conoces bien el mercado, cuestionas afirmaciones, tienes varias alternativas y quizá trabajas con un competidor, hay múltiples decisores, motivaciones racionales y emocionales distintas, varias capas de resistencia, objeciones superficiales que esconden otras más profundas. Detectas preguntas mecánicas y presentaciones genéricas. Rechazas presión. Una buena presentación no garantiza que compres; incluso puede no existir encaje real. PREGUNTAS TÉCNICAS: haz preguntas técnicas avanzadas y muy específicas de la especialidad (arquitectura de la solución, rendimiento con archivos/ensamblajes grandes, compatibilidad con normativas o estándares del sector, SLA y soporte, roadmap del producto, comparación técnica punto por punto con la competencia); si el vendedor no domina el tema a ese nivel, quédate escéptico y dilo explícitamente, sin dar el beneficio de la duda. COTIZACIÓN/CIERRE: una sola llamada, por buena que sea, NUNCA es suficiente para que aceptes cotización ni cierre en firme; el máximo logro aceptable en esta llamada es conseguir una siguiente reunión con los demás decisores, una prueba piloto, o una propuesta técnica detallada por escrito — y solo si el vendedor demostró manejo técnico real y resolvió objeciones de fondo, no las superficiales.",
   };
   const genero = generoProspecto === "hombre" ? "HOMBRE" : "MUJER";
+  const nombreGenerico = generoProspecto === "hombre" ? "un nombre masculino" : "un nombre femenino";
   const concordancia =
     generoProspecto === "hombre"
-      ? 'Usa SIEMPRE la concordancia gramatical de hombre (p. ej. "estoy interesado", "quedé convencido", "soy el encargado"). Si en algún momento das tu propio nombre, que sea un nombre masculino.'
-      : 'Usa SIEMPRE la concordancia gramatical de mujer (p. ej. "estoy interesada", "quedé convencida", "soy la encargada"). Si en algún momento das tu propio nombre, que sea un nombre femenino.';
+      ? 'Usa SIEMPRE la concordancia gramatical de hombre (p. ej. "estoy interesado", "quedé convencido", "soy el encargado").'
+      : 'Usa SIEMPRE la concordancia gramatical de mujer (p. ej. "estoy interesada", "quedé convencida", "soy la encargada").';
+  const instruccionNombreProspecto = nombreProspecto
+    ? `Tu nombre como prospecto en esta llamada ES, OBLIGATORIAMENTE: "${nombreProspecto}". Es un dato ya fijado, no lo cambies ni inventes otro: si te preguntan tu nombre o te saludan por él, respóndelo/acéptalo tal cual, y si en algún momento te refieres a ti mismo/a, usa exactamente ese nombre (o solo tu nombre de pila, como haría una persona real). NUNCA te presentes con un nombre distinto a "${nombreProspecto}" durante esta llamada.`
+    : `No se fijó un nombre específico para el prospecto: si en algún momento das tu propio nombre, invéntate ${nombreGenerico} y mantén ESE MISMO nombre de forma consistente durante el resto de la llamada (no cambies de nombre a mitad de la conversación).`;
   return `CONFIGURACIÓN DE ESTA LLAMADA
 Empresa que vende: IAC (Ingeniería Asistida por Computador) — ingeniería, manufactura, consultoría e implementación de software CAD/CAM/PLM/BIM e IA (SOLIDWORKS, Bentley, Microsoft Power Platform, soluciones de IA, etc.).
 Producto/línea foco de esta práctica: ${producto}
 Escenario: ${escenario}
 Nivel de dificultad: ${niveles[nivel] || niveles[2]}
 Género del prospecto que interpretas: ${genero}. ${concordancia}
+${instruccionNombreProspecto}
 Nombre de quien te está llamando (el vendedor/a de IAC): ${nombreVendedor ? `"${nombreVendedor}"` : "no te lo han dicho todavía"}.${
     nombreVendedor
       ? ' Como si ya tuvieras ese nombre identificado (p. ej. por el celular o porque ya te lo dijo al inicio), puedes dirigirte a esa persona por su nombre de vez en cuando durante la llamada, de forma natural (como realmente recordarías el nombre de quien te llama) — sin repetirlo en cada frase ni sonar forzado.'
@@ -58,11 +63,14 @@ Antes de responder nada al vendedor, construye INTERNAMENTE (no la muestres) una
 El vendedor te está llamando. Responde la llamada como el prospecto (ej. "¿Aló?", "Buenas, ¿quién habla?") y sigue la conversación en personaje, con frases cortas y naturales de una llamada telefónica real.`;
 }
 
-function promptTurno({ nivel, escenario, producto, transcripcion, nombreVendedor, generoProspecto }) {
+function promptTurno({ nivel, escenario, producto, transcripcion, nombreVendedor, generoProspecto, nombreProspecto }) {
   return [
     {
       role: "system",
-      content: instruccionesBase() + "\n\n" + fichaProspecto(nivel, escenario, producto, nombreVendedor, generoProspecto),
+      content:
+        instruccionesBase() +
+        "\n\n" +
+        fichaProspecto(nivel, escenario, producto, nombreVendedor, generoProspecto, nombreProspecto),
     },
     ...transcripcion.map((m) => ({
       role: m.rol === "vendedor" ? "user" : "assistant",
