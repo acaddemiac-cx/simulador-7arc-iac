@@ -96,31 +96,25 @@ function hablar(texto, genero){
     if(!("speechSynthesis" in window) || !texto){ resolve(); return; }
     window.speechSynthesis.cancel();
     const { voz } = vozPorGenero(genero || "mujer");
-    // Se parte el texto en frases y se encadenan con una pausa breve entre
-    // ellas: eso le da el ritmo natural de una persona hablando (respira
-    // entre ideas) en vez de un único bloque plano y monótono.
-    const frases = (texto.match(/[^.!?¡¿…]+[.!?¡¿…]*/g) || [texto]).map(f=>f.trim()).filter(Boolean);
-    let i = 0;
-    const siguiente = () => {
-      if(i >= frases.length){ resolve(); return; }
-      const u = new SpeechSynthesisUtterance(frases[i]);
-      u.lang = "es-CO";
-      if(voz) u.voice = voz;
-      // Variación leve y aleatoria de velocidad/tono entre frases: una
-      // persona real no habla con el mismo ritmo exacto en cada oración,
-      // y esa pequeña variación rompe la sensación de voz robótica.
-      u.rate = 0.96 + Math.random()*0.1;
-      // El pitch artificial solo se usa como respaldo cuando no se encontró
-      // una voz de verdad con el género correcto; si ya hay una voz nativa
-      // del género pedido, se respeta su tono natural (forzar el pitch es
-      // justamente lo que hace sonar una voz más sintética/robótica).
-      const necesitaRespaldoPitch = !voz || !(genero==="hombre" ? VOZ_MASCULINA : VOZ_FEMENINA).test(voz.name);
-      u.pitch = necesitaRespaldoPitch ? (genero === "hombre" ? 0.85 : 1.1) : (0.97 + Math.random()*0.06);
-      u.onend = () => { i++; setTimeout(siguiente, 90 + Math.random()*90); };
-      u.onerror = () => { i++; siguiente(); };
-      window.speechSynthesis.speak(u);
-    };
-    siguiente();
+    // Una sola oración de voz para todo el texto: partirlo en frases con una
+    // pausa entre cada una (como se probó antes) sonaba MÁS pausado/robótico,
+    // no menos, porque cada nueva frase vuelve a arrancar el motor de voz
+    // (más notorio aún con voces de red). Una sola llamada a speak() fluye
+    // de corrido, como hablaría una persona real.
+    const u = new SpeechSynthesisUtterance(texto);
+    u.lang = "es-CO";
+    if(voz) u.voice = voz;
+    // Ritmo ágil de conversación telefónica real (un poco por encima de 1x).
+    u.rate = 1.08 + Math.random()*0.08;
+    // El pitch artificial solo se usa como respaldo cuando no se encontró
+    // una voz de verdad con el género correcto; si ya hay una voz nativa
+    // del género pedido, se respeta su tono natural (forzar el pitch es
+    // justamente lo que hace sonar una voz más sintética/robótica).
+    const necesitaRespaldoPitch = !voz || !(genero==="hombre" ? VOZ_MASCULINA : VOZ_FEMENINA).test(voz.name);
+    u.pitch = necesitaRespaldoPitch ? (genero === "hombre" ? 0.85 : 1.1) : 1.0;
+    u.onend = resolve;
+    u.onerror = resolve;
+    window.speechSynthesis.speak(u);
   });
 }
 
