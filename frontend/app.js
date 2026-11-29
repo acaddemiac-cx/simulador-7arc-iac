@@ -66,32 +66,61 @@ if("speechSynthesis" in window){
 
 // El navegador no expone el "género" de una voz como dato, así que se
 // reconoce por nombres típicos. Si no encuentra ninguna coincidencia, usa
-// la primera voz en español disponible (y el tono/pitch de abajo como respaldo).
+// la mejor voz en español disponible (y el tono/pitch de abajo como respaldo).
 const VOZ_FEMENINA = /female|mujer|zira|samantha|victoria|ivy|sabina|helena|laura|paulina|monica|mónica|lucia|lucía|conchita|penelope|penélope|lupe|camila|elena|isabela|isabella|catalina|valentina|marisol|carmen|esperanza|soledad|maria|maría|paloma|ines|inés|alejandra|renata/i;
 const VOZ_MASCULINA = /male|hombre|jorge|diego|pablo|enrique|carlos|miguel|raul|raúl|juan|alvaro|álvaro|andres|andrés|ricardo|felipe|mateo|santiago|fernando|tomas|tomás|daniel|rodrigo|sebastian|sebastián|david|antonio|francisco/i;
+// Los navegadores modernos (Chrome/Edge) traen, además de las voces locales
+// del sistema (más robóticas), voces de red mucho más naturales: las de
+// Google (motor "Google") y las "neuronales" de Microsoft Edge (traen
+// "Online"/"Natural" en el nombre). Se prioriza esas sobre las locales.
+const VOZ_CALIDAD_ALTA = /google|online|natural|neural/i;
 
 function vozPorGenero(genero){
-  const esp = vocesDisponibles.filter(v => /es/i.test(v.lang));
-  if(!esp.length) return null;
+  const esp = vocesDisponibles.filter(v => /^es/i.test(v.lang));
+  if(!esp.length) return {voz:null, esNatural:false};
   const regex = genero === "hombre" ? VOZ_MASCULINA : VOZ_FEMENINA;
-  return esp.find(v => regex.test(v.name)) || esp[0];
+  const candidatas = esp.filter(v => regex.test(v.name));
+  // Entre las que coinciden con el género, prioriza la de mejor calidad;
+  // si ninguna coincide por nombre, igual prioriza una voz de red en
+  // español (suena mucho más natural que la primera voz local que haya).
+  const mejor = (lista) => lista.find(v => VOZ_CALIDAD_ALTA.test(v.name) && !v.localService)
+    || lista.find(v => VOZ_CALIDAD_ALTA.test(v.name))
+    || lista.find(v => !v.localService)
+    || lista[0];
+  const elegida = mejor(candidatas) || mejor(esp);
+  return {voz: elegida, esNatural: !!(elegida && (VOZ_CALIDAD_ALTA.test(elegida.name) || !elegida.localService))};
 }
 
 function hablar(texto, genero){
   return new Promise((resolve)=>{
     if(!("speechSynthesis" in window) || !texto){ resolve(); return; }
     window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(texto);
-    u.lang = "es-CO";
-    const v = vozPorGenero(genero || "mujer");
-    if(v) u.voice = v;
-    u.rate = 1.0;
-    // Ajuste de tono: sirve de respaldo cuando el navegador solo trae una
-    // voz en español (así igual se nota la diferencia hombre/mujer).
-    u.pitch = genero === "hombre" ? 0.8 : 1.15;
-    u.onend = resolve;
-    u.onerror = resolve;
-    window.speechSynthesis.speak(u);
+    const { voz } = vozPorGenero(genero || "mujer");
+    // Se parte el texto en frases y se encadenan con una pausa breve entre
+    // ellas: eso le da el ritmo natural de una persona hablando (respira
+    // entre ideas) en vez de un único bloque plano y monótono.
+    const frases = (texto.match(/[^.!?¡¿…]+[.!?¡¿…]*/g) || [texto]).map(f=>f.trim()).filter(Boolean);
+    let i = 0;
+    const siguiente = () => {
+      if(i >= frases.length){ resolve(); return; }
+      const u = new SpeechSynthesisUtterance(frases[i]);
+      u.lang = "es-CO";
+      if(voz) u.voice = voz;
+      // Variación leve y aleatoria de velocidad/tono entre frases: una
+      // persona real no habla con el mismo ritmo exacto en cada oración,
+      // y esa pequeña variación rompe la sensación de voz robótica.
+      u.rate = 0.96 + Math.random()*0.1;
+      // El pitch artificial solo se usa como respaldo cuando no se encontró
+      // una voz de verdad con el género correcto; si ya hay una voz nativa
+      // del género pedido, se respeta su tono natural (forzar el pitch es
+      // justamente lo que hace sonar una voz más sintética/robótica).
+      const necesitaRespaldoPitch = !voz || !(genero==="hombre" ? VOZ_MASCULINA : VOZ_FEMENINA).test(voz.name);
+      u.pitch = necesitaRespaldoPitch ? (genero === "hombre" ? 0.85 : 1.1) : (0.97 + Math.random()*0.06);
+      u.onend = () => { i++; setTimeout(siguiente, 90 + Math.random()*90); };
+      u.onerror = () => { i++; siguiente(); };
+      window.speechSynthesis.speak(u);
+    };
+    siguiente();
   });
 }
 
@@ -231,19 +260,33 @@ function manejarTranscripcionFinal(texto, chatCardRef){
   turnoProspecto();
 }
 
-/* Para que la llamada se sienta fluida, el prospecto responde rápido tras
-   una pausa corta normal (como en una llamada real). Pero si lo que se dijo
-   termina en una palabra "de enganche" (y, que, entonces, eh...) es señal de
-   que la idea sigue a medias, así que se espera un poco más antes de enviar,
-   en vez de cortar al vendedor a mitad de frase. */
-const PAUSA_CORTA_MS = 1400;
-const PAUSA_EXTENDIDA_MS = 3500;
+/* Para que la llamada se sienta fluida, el prospecto responde rápido cuando
+   el vendedor ya dio una respuesta corta y cerrada (como en una llamada
+   real: "sí", "claro que sí", "eso sería"). Pero mientras el vendedor esté
+   dando información —explicando algo técnico, presentando, diagnosticando—
+   NO se le corta: entre más larga y más "en desarrollo" suene lo que dijo,
+   más tiempo se le da para seguir hablando, hasta un margen muy amplio, en
+   vez de imponerle un límite corto fijo. Solo se interpreta que terminó
+   cuando cierra la idea con un punto/signo de cierre, o cuando lleva varios
+   segundos reales de silencio. */
+const PAUSA_CORTA_MS = 1200;        // ya cerró la idea con . ! ? (respuesta corta y completa)
+const PAUSA_MEDIA_MS = 2600;        // frase corta sin cierre claro, sin señales de continuar
+const PAUSA_EXTENDIDA_MS = 4500;    // termina en una palabra "de enganche" (y, que, entonces, eh...)
+const PAUSA_EXPLICACION_MS = 6500;  // está dando una explicación larga (muchas palabras): sin límite corto
 const PALABRAS_DE_ENGANCHE = /^(y|o|que|porque|pues|entonces|este|esto|eh|em|mmm|bueno|digamos|osea|para|con|de|en|al|del|la|el|un|una|mi|su|a)$/i;
+const UMBRAL_PALABRAS_EXPLICACION = 12; // a partir de este largo, se asume que está explicando/presentando algo
 
 function calcularPausaMs(texto){
-  const limpio = (texto || "").trim().replace(/[.,;:!?¡¿…]+$/,"");
-  const ultimaPalabra = limpio.split(/\s+/).pop() || "";
-  return PALABRAS_DE_ENGANCHE.test(ultimaPalabra) ? PAUSA_EXTENDIDA_MS : PAUSA_CORTA_MS;
+  const crudo = (texto || "").trim();
+  const terminaCerrado = /[.!?¡¿…]$/.test(crudo);
+  const limpio = crudo.replace(/[.,;:!?¡¿…]+$/,"");
+  const palabras = limpio.split(/\s+/).filter(Boolean);
+  const ultimaPalabra = palabras[palabras.length-1] || "";
+
+  if(PALABRAS_DE_ENGANCHE.test(ultimaPalabra)) return PAUSA_EXTENDIDA_MS;
+  if(palabras.length >= UMBRAL_PALABRAS_EXPLICACION) return PAUSA_EXPLICACION_MS;
+  if(terminaCerrado) return PAUSA_CORTA_MS;
+  return PAUSA_MEDIA_MS;
 }
 
 let bufferTranscripcion = "";
@@ -274,7 +317,7 @@ function toggleMicrofono(){
   }
   if(call.escuchando){
     // El vendedor detiene el micrófono a propósito: envía de inmediato lo
-    // que ya se había dicho, sin esperar los 7 segundos de pausa.
+    // que ya se había dicho, sin esperar la pausa configurada.
     micDetenidoManualmente = true;
     limpiarTemporizadorEnvio();
     recognizer && recognizer.stop();
@@ -310,7 +353,7 @@ function toggleMicrofono(){
       // El navegador corta el reconocimiento tras unos segundos de silencio
       // aunque esté en modo "continuous". Si el vendedor no lo detuvo a
       // propósito y la llamada sigue activa, se reinicia solo para no
-      // interrumpir su pausa de hasta 7 segundos.
+      // interrumpir mientras sigue dando información.
       if(!micDetenidoManualmente && STATE.call.active && STATE.call.escuchando){
         setTimeout(()=>{
           if(micDetenidoManualmente || !STATE.call.active || !STATE.call.escuchando) return;
