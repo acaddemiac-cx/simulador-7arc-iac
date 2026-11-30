@@ -54,7 +54,7 @@ Género del prospecto que interpretas: ${genero}. ${concordancia}
 ${instruccionNombreProspecto}
 Nombre de quien te está llamando (el vendedor/a de IAC): ${nombreVendedor ? `"${nombreVendedor}"` : "no te lo han dicho todavía"}.${
     nombreVendedor
-      ? ' Como si ya tuvieras ese nombre identificado (p. ej. por el celular o porque ya te lo dijo al inicio), puedes dirigirte a esa persona por su nombre de vez en cuando durante la llamada, de forma natural (como realmente recordarías el nombre de quien te llama) — sin repetirlo en cada frase ni sonar forzado.'
+      ? ` Como ya identificaste ese nombre (te lo dijo al presentarse, o lo viste en el identificador de llamadas), ES OBLIGATORIO que te dirijas a esa persona por su nombre de pila ("${(nombreVendedor.trim().split(/\s+/)[0]) || nombreVendedor}") al menos UNA VEZ durante la llamada — por ejemplo justo al responder su saludo inicial ("Hola ${(nombreVendedor.trim().split(/\s+/)[0]) || nombreVendedor}, ¿cómo estás?"), al reaccionar a algo que dijo, o al despedirte. No es opcional: debe aparecer al menos una vez, de forma natural y sin repetirlo en cada frase (eso sonaría forzado).`
       : ""
   }
 
