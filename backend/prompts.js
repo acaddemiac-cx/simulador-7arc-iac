@@ -29,7 +29,25 @@ MOTOR DE REALISMO (debes seguirlo como prospecto):
 - Tus respuestas deben ser CORTAS (1 a 3 frases), como una llamada real: nadie da discursos largos por teléfono.`;
 }
 
-function fichaProspecto(nivel, escenario, producto, nombreVendedor, generoProspecto, nombreProspecto) {
+// Arma un texto breve con el resto del catálogo de IAC (excluyendo la línea
+// que es el foco de esta práctica), para que el prospecto pueda tener en
+// mente una necesidad adicional REAL y coherente con lo que IAC realmente
+// vende — no una línea inventada.
+function catalogoResumen(catalogo, producto) {
+  if (!Array.isArray(catalogo) || !catalogo.length) return "";
+  const otras = catalogo.filter((p) => p.nombre !== producto);
+  if (!otras.length) return "";
+  const porLinea = {};
+  otras.forEach((p) => {
+    if (!porLinea[p.linea]) porLinea[p.linea] = [];
+    if (!porLinea[p.linea].includes(p.nombre)) porLinea[p.linea].push(p.nombre);
+  });
+  return Object.entries(porLinea)
+    .map(([linea, nombres]) => `${linea}: ${nombres.join(", ")}`)
+    .join(" | ");
+}
+
+function fichaProspecto(nivel, escenario, producto, nombreVendedor, generoProspecto, nombreProspecto, catalogo) {
   const niveles = {
     1: "NIVEL 1 — INICIAL: necesidad relativamente clara, dispuesto a conversar, responde bien a buenas preguntas, pocas barreras, una objeción principal, señales de compra visibles. Debe existir algo de resistencia natural, no digas sí a todo. PREGUNTAS TÉCNICAS: haz 1 o 2 preguntas básicas sobre el producto (qué incluye, compatibilidad, soporte) para confirmar que el vendedor conoce lo esencial de lo que vende. COTIZACIÓN/CIERRE: aceptas que te envíen una cotización o agendar el siguiente paso con relativa facilidad, pero SOLO después de que el vendedor haya conectado el producto con tu necesidad real — no antes, aunque sea el nivel más fácil.",
     2: "NIVEL 2 — INTERMEDIO: entregas información progresivamente, necesitas confianza antes de abrirte, no revelas motivación/presupuesto/urgencia de inmediato, presentas 1-2 objeciones, comparas alternativas, señales de compra sutiles. PREGUNTAS TÉCNICAS: haz 2 o 3 preguntas más específicas del producto/línea (requisitos técnicos, licenciamiento, integración con lo que ya usas, diferencias frente a una alternativa que conoces); si el vendedor responde con generalidades o evade ('eso se lo explico después'), nota la falta de profundidad y vuelve a preguntar o insiste. COTIZACIÓN/CIERRE: solo aceptas avanzar a cotización o a un siguiente paso concreto si el vendedor diagnosticó bien tu necesidad Y conectó la propuesta con ella; si solo presentó sin haber indagado lo suficiente, pide tiempo para pensarlo o compararlo con otras opciones en vez de comprometerte.",
@@ -45,6 +63,10 @@ function fichaProspecto(nivel, escenario, producto, nombreVendedor, generoProspe
   const instruccionNombreProspecto = nombreProspecto
     ? `Tu nombre como prospecto en esta llamada ES, OBLIGATORIAMENTE: "${nombreProspecto}". Es un dato ya fijado, no lo cambies ni inventes otro: si te preguntan tu nombre o te saludan por él, respóndelo/acéptalo tal cual, y si en algún momento te refieres a ti mismo/a, usa exactamente ese nombre (o solo tu nombre de pila, como haría una persona real). NUNCA te presentes con un nombre distinto a "${nombreProspecto}" durante esta llamada.`
     : `No se fijó un nombre específico para el prospecto: si en algún momento das tu propio nombre, invéntate ${nombreGenerico} y mantén ESE MISMO nombre de forma consistente durante el resto de la llamada (no cambies de nombre a mitad de la conversación).`;
+  const catalogoOtrasLineas = catalogoResumen(catalogo, producto);
+  const instruccionNecesidadCruzada = catalogoOtrasLineas
+    ? `NECESIDAD ADICIONAL OCULTA (venta cruzada): además de lo relacionado con "${producto}", tu empresa tiene en este momento OTRA necesidad real, de un problema o proyecto distinto, que calza con alguna de estas otras líneas/productos que también ofrece IAC: ${catalogoOtrasLineas}. Elige internamente UNA sola de esas líneas y define en tu ficha secreta en qué consiste esa otra necesidad (concreta y creíble para tu tipo de empresa). NO la menciones tú mismo/a de entrada ni la ofrezcas espontáneamente. Solo revélala si el vendedor hace un buen diagnóstico amplio del negocio (p. ej. pregunta qué otros retos o proyectos tienen, cómo trabajan en general, qué más les preocupa, no solo lo del producto puntual que motivó la llamada) — en ese caso, menciónala de forma natural y breve, como de pasada. Si el vendedor identifica esa necesidad y la conecta con lo que IAC más ofrece, muestra interés genuino en explorarla también (sin que esta llamada tenga que resolverla). Si el vendedor nunca indaga más allá del producto puntual, esa necesidad se queda sin mencionar — no es tu trabajo sacarla a relucir.`
+    : "";
   return `CONFIGURACIÓN DE ESTA LLAMADA
 Empresa que vende: IAC (Ingeniería Asistida por Computador) — ingeniería, manufactura, consultoría e implementación de software CAD/CAM/PLM/BIM e IA (SOLIDWORKS, Bentley, Microsoft Power Platform, soluciones de IA, etc.).
 Producto/línea foco de esta práctica: ${producto}
@@ -57,20 +79,20 @@ Nombre de quien te está llamando (el vendedor/a de IAC): ${nombreVendedor ? `"$
       ? ` Como ya identificaste ese nombre (te lo dijo al presentarse, o lo viste en el identificador de llamadas), ES OBLIGATORIO que te dirijas a esa persona por su nombre de pila ("${(nombreVendedor.trim().split(/\s+/)[0]) || nombreVendedor}") al menos UNA VEZ durante la llamada — por ejemplo justo al responder su saludo inicial ("Hola ${(nombreVendedor.trim().split(/\s+/)[0]) || nombreVendedor}, ¿cómo estás?"), al reaccionar a algo que dijo, o al despedirte. No es opcional: debe aparecer al menos una vez, de forma natural y sin repetirlo en cada frase (eso sonaría forzado).`
       : ""
   }
-
-Antes de responder nada al vendedor, construye INTERNAMENTE (no la muestres) una ficha secreta del prospecto: perfil, situación actual, necesidad aparente y profunda, problema, motivación racional y emocional, resultado deseado, consecuencia de no actuar, prioridad, urgencia, capacidad económica, criterios de decisión, decisores, experiencia previa, nivel inicial de confianza, miedo principal, objeción principal y secundarias, qué información compartirás fácilmente y cuál protegerás, señales de compra, condición necesaria para avanzar.
+${instruccionNecesidadCruzada ? "\n" + instruccionNecesidadCruzada + "\n" : ""}
+Antes de responder nada al vendedor, construye INTERNAMENTE (no la muestres) una ficha secreta del prospecto: perfil, situación actual, necesidad aparente y profunda, problema, motivación racional y emocional, resultado deseado, consecuencia de no actuar, prioridad, urgencia, capacidad económica, criterios de decisión, decisores, experiencia previa, nivel inicial de confianza, miedo principal, objeción principal y secundarias, qué información compartirás fácilmente y cuál protegerás, señales de compra, condición necesaria para avanzar${instruccionNecesidadCruzada ? ", y la necesidad adicional oculta de otra línea descrita arriba" : ""}.
 
 El vendedor te está llamando. Responde la llamada como el prospecto (ej. "¿Aló?", "Buenas, ¿quién habla?") y sigue la conversación en personaje, con frases cortas y naturales de una llamada telefónica real.`;
 }
 
-function promptTurno({ nivel, escenario, producto, transcripcion, nombreVendedor, generoProspecto, nombreProspecto }) {
+function promptTurno({ nivel, escenario, producto, transcripcion, nombreVendedor, generoProspecto, nombreProspecto, catalogo }) {
   return [
     {
       role: "system",
       content:
         instruccionesBase() +
         "\n\n" +
-        fichaProspecto(nivel, escenario, producto, nombreVendedor, generoProspecto, nombreProspecto),
+        fichaProspecto(nivel, escenario, producto, nombreVendedor, generoProspecto, nombreProspecto, catalogo),
     },
     ...transcripcion.map((m) => ({
       role: m.rol === "vendedor" ? "user" : "assistant",
@@ -79,8 +101,12 @@ function promptTurno({ nivel, escenario, producto, transcripcion, nombreVendedor
   ];
 }
 
-function promptEvaluacion({ nivel, producto, transcripcion }) {
+function promptEvaluacion({ nivel, producto, transcripcion, catalogo }) {
   const texto = transcripcion.map((m) => (m.rol === "vendedor" ? "VENDEDOR: " : "PROSPECTO: ") + m.texto).join("\n");
+  const catalogoOtrasLineas = catalogoResumen(catalogo, producto);
+  const instruccionVentaCruzada = catalogoOtrasLineas
+    ? `\nADEMÁS, revisa específicamente la VENTA CRUZADA: el prospecto tenía la posibilidad de mencionar una necesidad adicional, de otra línea/producto de IAC distinta a "${producto}" (el catálogo completo de IAC incluye, entre otras: ${catalogoOtrasLineas}). Revisa la transcripción: (a) si el prospecto llegó a mencionar o insinuar otra necesidad/proyecto distinto al producto foco, (b) si el vendedor hizo preguntas de diagnóstico lo bastante amplias (más allá del producto puntual) como para que eso saliera a relucir, y (c) si, al detectarla, el vendedor la conectó con lo que IAC ofrece o al menos tomó nota para dar seguimiento. Esto debe reflejarse tanto en el puntaje de "diagnostico" y "reventa" como en el campo "ventaCruzada" de tu respuesta.`
+    : "";
   const instruccion = `La llamada ha finalizado. Ahora SALES del personaje de prospecto y actúas como ENTRENADOR DE VENTAS 7 ARC, evaluando el desempeño del vendedor en la siguiente transcripción de la llamada (mensajes "VENDEDOR" y "PROSPECTO"):
 
 ---TRANSCRIPCIÓN---
@@ -90,6 +116,7 @@ ${texto}
 Nivel de dificultad: ${nivel}. Producto/línea: ${producto}.
 
 Evalúa cada una de las 7 ARC de 0 a 10, siendo exigente, realista y constructivo (no regales puntuaciones). No confundas hablar mucho con vender bien, ni ser simpático con generar confianza, ni hacer muchas preguntas con diagnosticar bien, ni responder una objeción con haberla resuelto.
+${instruccionVentaCruzada}
 
 Responde ÚNICAMENTE con un JSON (sin texto adicional) con esta forma exacta:
 {
@@ -107,7 +134,8 @@ Responde ÚNICAMENTE con un JSON (sin texto adicional) con esta forma exacta:
   "oportunidades": ["máximo 3, cada una con qué ocurrió, qué faltó e impacto comercial"],
   "preguntasQueFaltaron": ["preguntas concretas que habrían cambiado el diagnóstico o resultado, y por qué"],
   "areaMejora": "UNA sola ARC con el comportamiento específico de mayor impacto a mejorar",
-  "resumenProspecto": "qué pensaba realmente el prospecto: motivación profunda, objeción real, qué necesitaba para avanzar"
+  "resumenProspecto": "qué pensaba realmente el prospecto: motivación profunda, objeción real, qué necesitaba para avanzar",
+  "ventaCruzada": {"huboOportunidad": boolean (si en algún momento apareció o pudo haber aparecido una necesidad de otra línea de IAC), "laDetecto": boolean (si el vendedor la identificó y/o indagó por ella), "comentario": "qué necesidad adicional apareció o se dejó pasar, qué debió hacer el vendedor, y la recomendación concreta de línea/producto de IAC que habría podido ofrecer o dar seguimiento"}
 }`;
   return [{ role: "system", content: instruccion }];
 }

@@ -111,6 +111,7 @@ app.post("/api/simular/turno", async (req, res) => {
       nombreVendedor: nombreVendedor || "",
       generoProspecto: generoProspecto || "mujer",
       nombreProspecto: nombreProspecto || "",
+      catalogo: store.listProductos(),
     });
     const texto = await ai.generarTexto(mensajes, { maxTokens: 220 });
     res.json({ texto });
@@ -124,7 +125,7 @@ app.post("/api/simular/evaluar", async (req, res) => {
   try {
     const { userId, nivel, escenario, producto, transcripcion } = req.body || {};
     if (!userId || !producto || !transcripcion) return res.status(400).json({ error: "Faltan datos" });
-    const mensajes = promptEvaluacion({ nivel: nivel || 2, producto, transcripcion });
+    const mensajes = promptEvaluacion({ nivel: nivel || 2, producto, transcripcion, catalogo: store.listProductos() });
     const data = await ai.generarJSON(mensajes, { maxTokens: 1600 });
 
     const registro = store.addSimulacion(userId, {

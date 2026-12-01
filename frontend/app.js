@@ -601,6 +601,13 @@ function renderResultadoEvaluacion(data, call){
   if(data.areaMejora){
     c.appendChild(el('<div class="card" style="background:#fff8e6;border-color:var(--naranja);"><b>Principal área de mejora:</b> '+escapeHtml(data.areaMejora)+'</div>'));
   }
+  if(data.ventaCruzada && data.ventaCruzada.comentario){
+    const vc = data.ventaCruzada;
+    const etiqueta = vc.huboOportunidad
+      ? (vc.laDetecto ? "✅ Oportunidad de venta cruzada detectada" : "⚠️ Oportunidad de venta cruzada sin aprovechar")
+      : "Venta cruzada / otras necesidades";
+    c.appendChild(el('<div class="card" style="background:#eef6ff;border-color:#2c6fbb;"><b>'+escapeHtml(etiqueta)+':</b> '+escapeHtml(vc.comentario)+'</div>'));
+  }
   return c;
 }
 
@@ -670,6 +677,10 @@ function descargarPdfEvaluacion(data, call){
     if(data.areaMejora){
       y += 4; titulo("Principal área de mejora");
       parrafo(data.areaMejora);
+    }
+    if(data.ventaCruzada && data.ventaCruzada.comentario){
+      y += 4; titulo("Venta cruzada / otras necesidades detectadas");
+      parrafo(data.ventaCruzada.comentario);
     }
 
     const nombreArchivo = "evaluacion_7arc_" + (STATE.nombre||"vendedor").replace(/[^a-z0-9]+/gi,"_") + "_" + Date.now() + ".pdf";
