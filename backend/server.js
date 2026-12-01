@@ -126,7 +126,10 @@ app.post("/api/simular/evaluar", async (req, res) => {
     const { userId, nivel, escenario, producto, transcripcion } = req.body || {};
     if (!userId || !producto || !transcripcion) return res.status(400).json({ error: "Faltan datos" });
     const mensajes = promptEvaluacion({ nivel: nivel || 2, producto, transcripcion, catalogo: store.listProductos() });
-    const data = await ai.generarJSON(mensajes, { maxTokens: 1600 });
+    // Se sube el límite de tokens porque el JSON de evaluación ahora incluye
+    // también el análisis de venta cruzada al final; con el límite anterior
+    // (1600) la respuesta se cortaba antes de llegar a ese campo.
+    const data = await ai.generarJSON(mensajes, { maxTokens: 2400 });
 
     const registro = store.addSimulacion(userId, {
       fecha: Date.now(),

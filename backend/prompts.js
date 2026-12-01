@@ -130,12 +130,12 @@ Responde ÚNICAMENTE con un JSON (sin texto adicional) con esta forma exacta:
     "cierre": {"puntuacion": number de 0 a 10, "comentario": "..."},
     "reventa": {"puntuacion": number de 0 a 10, "comentario": "..."}
   },
+  "ventaCruzada": {"huboOportunidad": boolean (si en algún momento apareció o pudo haber aparecido una necesidad de otra línea de IAC), "laDetecto": boolean (si el vendedor la identificó y/o indagó por ella), "comentario": "qué necesidad adicional apareció o se dejó pasar, qué debió hacer el vendedor, y la recomendación concreta de línea/producto de IAC que habría podido ofrecer o dar seguimiento"},
   "fortalezas": ["...", "...", "..."],
   "oportunidades": ["máximo 3, cada una con qué ocurrió, qué faltó e impacto comercial"],
   "preguntasQueFaltaron": ["preguntas concretas que habrían cambiado el diagnóstico o resultado, y por qué"],
   "areaMejora": "UNA sola ARC con el comportamiento específico de mayor impacto a mejorar",
-  "resumenProspecto": "qué pensaba realmente el prospecto: motivación profunda, objeción real, qué necesitaba para avanzar",
-  "ventaCruzada": {"huboOportunidad": boolean (si en algún momento apareció o pudo haber aparecido una necesidad de otra línea de IAC), "laDetecto": boolean (si el vendedor la identificó y/o indagó por ella), "comentario": "qué necesidad adicional apareció o se dejó pasar, qué debió hacer el vendedor, y la recomendación concreta de línea/producto de IAC que habría podido ofrecer o dar seguimiento"}
+  "resumenProspecto": "qué pensaba realmente el prospecto: motivación profunda, objeción real, qué necesitaba para avanzar"
 }`;
   return [{ role: "system", content: instruccion }];
 }
