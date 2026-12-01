@@ -47,7 +47,26 @@ function init() {
 }
 init();
 
+// Convierte un nombre en un id ESTABLE y predecible ("Kevin Garzón" ->
+// "kevin-garzon"), para que el comercial quede identificado por su nombre y
+// no por un id aleatorio que cambia según el navegador/dispositivo que use.
+// Así, sin importar desde dónde entre, mientras escriba el mismo nombre
+// siempre cae en el mismo registro y no se pierden sus intentos anteriores.
+function slugNombre(nombre) {
+  const base = (nombre || "")
+    .toString()
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "") // quita tildes/diacríticos
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return base || "comercial";
+}
+
 module.exports = {
+  slugNombre,
+
   // usuarios
   getUsuario(id) {
     const usuarios = leer("usuarios", {});
@@ -58,6 +77,39 @@ module.exports = {
     usuarios[id] = { ...(usuarios[id] || { creadoEn: Date.now() }), ...datos, id };
     escribir("usuarios", usuarios);
     return usuarios[id];
+  },
+  // Guarda/actualiza al comercial bajo su id FIJO (idNuevo, derivado del
+  // nombre) y, si venía de un id anterior distinto (p. ej. el id aleatorio
+  // que tenía guardado en el navegador antes de este cambio, o de otro
+  // dispositivo), fusiona ahí su historial para que no se pierda nada.
+  fusionarUsuario(idViejo, idNuevo, datos) {
+    const usuarios = leer("usuarios", {});
+    const existenteNuevo = usuarios[idNuevo];
+    const existenteViejo = idViejo && idViejo !== idNuevo ? usuarios[idViejo] : null;
+    const base = existenteNuevo || existenteViejo || { creadoEn: Date.now() };
+    const fusionado = { ...base, ...datos, id: idNuevo, creadoEn: base.creadoEn || Date.now() };
+    usuarios[idNuevo] = fusionado;
+    if (existenteViejo) delete usuarios[idViejo];
+    escribir("usuarios", usuarios);
+
+    if (existenteViejo) {
+      const todas = leer("simulaciones", {});
+      const simsViejo = todas[idViejo] || [];
+      if (simsViejo.length) {
+        const simsNuevo = todas[idNuevo] || [];
+        const vistos = new Set();
+        const combinadas = [...simsNuevo, ...simsViejo].filter((s) => {
+          if (vistos.has(s.id)) return false;
+          vistos.add(s.id);
+          return true;
+        });
+        combinadas.sort((a, b) => (b.fecha || 0) - (a.fecha || 0));
+        todas[idNuevo] = combinadas.slice(0, 200);
+        delete todas[idViejo];
+        escribir("simulaciones", todas);
+      }
+    }
+    return fusionado;
   },
   listUsuarios() {
     const usuarios = leer("usuarios", {});

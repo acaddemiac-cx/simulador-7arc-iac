@@ -26,6 +26,7 @@ let STATE = {
   adminToken: localStorage.getItem("sim7arc_adminToken") || "",
   isAdmin:false,
   productos:[],
+  comerciales:[],
   tab:"simular",
   call:{active:false, mensajes:[], escenario:null, nivel:2, producto:null, escuchando:false, procesando:false, evaluando:false, resultado:null, caption:""},
   misResultados:[], equipoResultados:[], loadingTeam:false,
@@ -156,7 +157,15 @@ function mensajeErrorMic(codigo){
 
 async function boot(){
   try{
+    // Si ya se había guardado un nombre (en este u otro navegador), el
+    // backend lo resuelve siempre al mismo id fijo basado en el nombre, para
+    // que el historial de llamadas nunca se pierda ni se reparta en varios
+    // registros distintos.
     const me = await api("/api/me", {method:"POST", body: JSON.stringify({userId: STATE.userId, nombre: STATE.nombre, email: STATE.email})});
+    if(me && me.id && me.id !== STATE.userId){
+      STATE.userId = me.id;
+      localStorage.setItem("sim7arc_userId", STATE.userId);
+    }
     STATE.nombre = me.nombre || "";
     STATE.email = me.email || "";
     localStorage.setItem("sim7arc_nombre", STATE.nombre);
@@ -164,6 +173,7 @@ async function boot(){
   }catch(e){ console.warn(e); }
 
   try{ STATE.productos = await api("/api/productos"); }catch(e){ console.warn(e); }
+  try{ STATE.comerciales = await api("/api/comerciales"); }catch(e){ console.warn(e); }
 
   if(STATE.adminToken){
     STATE.isAdmin = true; // se valida de verdad en cada llamada protegida; si el token es inválido, esas llamadas fallarán y se le pedirá reingresar
@@ -212,7 +222,14 @@ async function guardarNombre(nombre, email){
   STATE.email = email || STATE.email || "";
   localStorage.setItem("sim7arc_nombre", nombre);
   localStorage.setItem("sim7arc_email", STATE.email);
-  try{ await api("/api/me", {method:"POST", body: JSON.stringify({userId: STATE.userId, nombre, email: STATE.email})}); }catch(e){}
+  try{
+    const me = await api("/api/me", {method:"POST", body: JSON.stringify({userId: STATE.userId, nombre, email: STATE.email})});
+    if(me && me.id && me.id !== STATE.userId){
+      STATE.userId = me.id;
+      localStorage.setItem("sim7arc_userId", STATE.userId);
+    }
+  }catch(e){}
+  loadMisResultados();
   render();
 }
 
@@ -439,17 +456,39 @@ function render(){
 }
 
 function renderOnboarding(){
+  const hayComerciales = STATE.comerciales && STATE.comerciales.length > 0;
   const c = el(`<div class="card">
     <h2>¡Bienvenido/a!</h2>
-    <p>Antes de empezar, dime tu nombre (y tu correo, para poder felicitarte cuando tengas una excelente llamada) para registrar tu progreso en el tablero.</p>
-    <input id="nombreInput" placeholder="Tu nombre completo" value="${escapeHtml(STATE.nombre)}">
+    <p>${hayComerciales
+      ? "Elige tu nombre de la lista para que tu historial de llamadas y puntuaciones quede siempre contigo (sin importar desde qué computador entres). Si no apareces todavía, selecciona \"Soy nuevo/a\"."
+      : "Antes de empezar, dime tu nombre (y tu correo, para poder felicitarte cuando tengas una excelente llamada) para registrar tu progreso en el tablero."}</p>
+    ${hayComerciales ? `<label>¿Quién eres?</label>
+    <select id="selComercial">
+      <option value="">— Selecciona tu nombre —</option>
+      ${STATE.comerciales.map(u=>'<option value="'+escapeHtml(u.nombre)+'">'+escapeHtml(u.nombre)+'</option>').join("")}
+      <option value="__nuevo__">Soy nuevo/a (no estoy en la lista)</option>
+    </select>` : ""}
+    <div id="nombreNuevoWrap" style="${hayComerciales ? "display:none;" : ""}">
+      <label>${hayComerciales ? "Tu nombre completo" : ""}</label>
+      <input id="nombreInput" placeholder="Tu nombre completo" value="${escapeHtml(STATE.nombre)}">
+    </div>
     <input id="emailInput" placeholder="tu.correo@iaclatam.com (opcional)" value="${escapeHtml(STATE.email)}">
     <button class="btn">Guardar</button>
   </div>`);
+  if(hayComerciales){
+    const sel = $("#selComercial", c);
+    const wrapNuevo = $("#nombreNuevoWrap", c);
+    sel.onchange = ()=>{
+      wrapNuevo.style.display = sel.value === "__nuevo__" ? "" : "none";
+    };
+  }
   $("button",c).onclick = ()=>{
-    const v = $("#nombreInput",c).value.trim();
+    const sel = $("#selComercial", c);
+    const usandoLista = sel && sel.value && sel.value !== "__nuevo__";
+    const v = usandoLista ? sel.value : $("#nombreInput",c).value.trim();
     const em = $("#emailInput",c).value.trim();
-    if(v) guardarNombre(v, em);
+    if(!v){ showToast("Elige tu nombre de la lista o escribe uno nuevo.", true); return; }
+    guardarNombre(v, em);
   };
   return c;
 }

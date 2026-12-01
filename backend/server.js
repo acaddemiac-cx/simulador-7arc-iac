@@ -18,11 +18,13 @@ app.use(express.json({ limit: "1mb" }));
 
 // ---------- Auth muy simple ----------
 // No hay un sistema de login completo (correo/contraseña por persona): cada
-// vendedor se identifica solo con su nombre (se le asigna un id aleatorio que
-// el navegador recuerda). El acceso de administrador es una contraseña
-// compartida (ADMIN_PASSWORD) que Kevin entrega a Nataly, Carlos, etc.
-// Para una herramienta interna de entrenamiento esto es razonable; si más
-// adelante quieres cuentas reales por persona, esto es lo primero a cambiar.
+// vendedor se identifica solo con su nombre, convertido en un id fijo y
+// estable (ver store.slugNombre) para que su historial no dependa del
+// navegador/dispositivo que use. El acceso de administrador es una
+// contraseña compartida (ADMIN_PASSWORD) que Kevin entrega a Nataly, Carlos,
+// etc. Para una herramienta interna de entrenamiento esto es razonable; si
+// más adelante quieres cuentas reales por persona, esto es lo primero a
+// cambiar.
 
 function requiereAdmin(req, res, next) {
   const token = req.headers["x-admin-password"] || "";
@@ -34,16 +36,42 @@ function requiereAdmin(req, res, next) {
 
 // ---------- Usuarios ----------
 
+// El comercial queda identificado por su NOMBRE (convertido a un id fijo,
+// p. ej. "Kevin Garzón" -> "kevin-garzon"), no por el id aleatorio que el
+// navegador generaba antes. Así, sin importar desde qué computador o
+// navegador entre, mientras escriba el mismo nombre su historial de
+// llamadas/puntuaciones queda siempre en el mismo lugar y no se pierde.
+// Si traía un id anterior (de localStorage, de antes de este cambio, o de
+// otro dispositivo) con simulaciones registradas, se fusiona automáticamente
+// en el id fijo la primera vez que vuelve a entrar.
 app.post("/api/me", (req, res) => {
   let { userId, nombre, email } = req.body || {};
-  if (!userId) userId = uuidv4();
-  const existente = store.getUsuario(userId);
-  const datos = {
-    nombre: nombre || (existente && existente.nombre) || "",
-    email: (email !== undefined ? email : (existente && existente.email) || "") || "",
-  };
-  const usuario = store.upsertUsuario(userId, datos);
+  nombre = (nombre || "").trim();
+  if (!nombre) {
+    // Todavía no eligió/escribió su nombre: identidad temporal, no se fija nada aún.
+    if (!userId) userId = uuidv4();
+    return res.json({ id: userId, nombre: "", email: email || "" });
+  }
+  const idFijo = store.slugNombre(nombre);
+  const existente = store.getUsuario(idFijo);
+  const usuario = store.fusionarUsuario(userId, idFijo, {
+    nombre,
+    email: (email !== undefined && email !== "" ? email : (existente && existente.email) || "") || "",
+  });
   res.json(usuario);
+});
+
+// Lista pública (sin password de admin) de nombres ya registrados, para que
+// el selector de "¿quién eres?" muestre siempre la lista fija de comerciales
+// en vez de que cada quien tenga que escribir su nombre desde cero (y
+// arriesgarse a escribirlo distinto y partir su historial en dos).
+app.get("/api/comerciales", (req, res) => {
+  const lista = store
+    .listUsuarios()
+    .filter((u) => u.nombre)
+    .map((u) => ({ id: u.id, nombre: u.nombre }))
+    .sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+  res.json(lista);
 });
 
 app.get("/api/roster", requiereAdmin, (req, res) => {
@@ -52,12 +80,15 @@ app.get("/api/roster", requiereAdmin, (req, res) => {
 
 // Admin: agregar o editar manualmente un comercial (por ejemplo para
 // precargar su correo antes de que entre por primera vez al simulador).
+// Queda fijo en la lista con el mismo id (derivado del nombre) que usará
+// automáticamente cuando esa persona entre al simulador y escriba su nombre.
 app.post("/api/admin/roster", requiereAdmin, (req, res) => {
-  let { userId, nombre, email } = req.body || {};
+  let { nombre, email } = req.body || {};
+  nombre = (nombre || "").trim();
   if (!nombre) return res.status(400).json({ error: "El nombre es obligatorio" });
-  if (!userId) userId = uuidv4();
-  const existente = store.getUsuario(userId);
-  const usuario = store.upsertUsuario(userId, {
+  const idFijo = store.slugNombre(nombre);
+  const existente = store.getUsuario(idFijo);
+  const usuario = store.fusionarUsuario(idFijo, idFijo, {
     nombre,
     email: (email !== undefined ? email : (existente && existente.email) || "") || "",
   });
