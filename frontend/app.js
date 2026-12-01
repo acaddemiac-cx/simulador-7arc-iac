@@ -255,48 +255,19 @@ function manejarTranscripcionFinal(texto, chatCardRef){
   turnoProspecto();
 }
 
-/* Para que la llamada se sienta FLUIDA, como una llamada real, el prospecto
-   responde casi de inmediato apenas el vendedor hace una pausa real: el
-   propio navegador ya espera un poco de silencio antes de marcar un
-   fragmento como "final" (eso ya viene incluido), así que no hay que
-   sumarle mucho más tiempo encima — sumar de más es justo lo que hacía
-   sentir la conversación lenta.
-   La única excepción es cuando lo dicho termina en una palabra "de
-   enganche" (y, que, entonces, eh...), señal clara de que la idea sigue a
-   medias: ahí sí se da un respiro un poco más largo antes de responder.
-   Esto NO corta al vendedor mientras sigue dando información: mientras el
-   reconocimiento siga entregando resultados (aunque sean parciales), el
-   plazo se reinicia solo (ver más abajo), así que una explicación larga
-   nunca se corta a medias — el tiempo acá solo cuenta una vez que el
-   vendedor de verdad se quedó callado. */
-const PAUSA_CORTA_MS = 700;      // caso normal: ya se quedó callado, se asume que terminó su idea
-const PAUSA_EXTENDIDA_MS = 2000; // termina en una palabra "de enganche": probablemente sigue hablando
-const PALABRAS_DE_ENGANCHE = /^(y|o|que|porque|pues|entonces|este|esto|eh|em|mmm|bueno|digamos|osea|para|con|de|en|al|del|la|el|un|una|mi|su|a)$/i;
-
-function calcularPausaMs(texto){
-  const limpio = (texto || "").trim().replace(/[.,;:!?¡¿…]+$/,"");
-  const ultimaPalabra = limpio.split(/\s+/).pop() || "";
-  return PALABRAS_DE_ENGANCHE.test(ultimaPalabra) ? PAUSA_EXTENDIDA_MS : PAUSA_CORTA_MS;
-}
-
+/* MODO "empujar para hablar" (push-to-talk): el vendedor controla
+   totalmente cuándo se envía su mensaje. Mientras el micrófono está
+   encendido, todo lo que se reconoce (parcial o final) solo se va
+   acumulando en el buffer — nunca se envía solo. El mensaje se envía
+   ÚNICAMENTE cuando el vendedor vuelve a pulsar el botón para "parar".
+   Así nunca se corta a medias una idea ni se interrumpe la fluidez de
+   la conversación: él decide cuándo terminó de hablar. */
 let bufferTranscripcion = "";
 let temporizadorEnvio = null;
 let micDetenidoManualmente = true;
 
 function limpiarTemporizadorEnvio(){
   if(temporizadorEnvio){ clearTimeout(temporizadorEnvio); temporizadorEnvio = null; }
-}
-
-function reiniciarTemporizadorEnvio(textoParaEvaluar){
-  limpiarTemporizadorEnvio();
-  const espera = calcularPausaMs(textoParaEvaluar != null ? textoParaEvaluar : bufferTranscripcion);
-  temporizadorEnvio = setTimeout(()=>{
-    const texto = bufferTranscripcion.trim();
-    bufferTranscripcion = "";
-    temporizadorEnvio = null;
-    if(texto) manejarTranscripcionFinal(texto);
-    else { STATE.call.caption = ""; render(); }
-  }, espera);
 }
 
 function toggleMicrofono(){
@@ -326,18 +297,16 @@ function toggleMicrofono(){
   recognizer = crearReconocedor(
     (textoFinal)=>{
       if(!textoFinal) return;
+      // Solo se acumula: el envío automático por pausa queda desactivado
+      // a propósito (modo push-to-talk) para no cortar al vendedor.
       bufferTranscripcion = (bufferTranscripcion + " " + textoFinal).trim();
       STATE.call.caption = bufferTranscripcion + " …";
       render();
-      reiniciarTemporizadorEnvio();
     },
     (parcial)=>{
       const combinado = (bufferTranscripcion ? bufferTranscripcion + " " : "") + parcial;
       STATE.call.caption = combinado;
       render();
-      // Mientras siga llegando voz (aunque sea parcial), se corre el plazo de
-      // envío: la pausa solo empieza a contar cuando de verdad hay silencio.
-      if(combinado.trim()) reiniciarTemporizadorEnvio(combinado);
     },
     ()=>{
       // El navegador corta el reconocimiento tras unos segundos de silencio
@@ -564,7 +533,7 @@ function renderSimular(){
   const avatar = el('<div class="call-avatar">☎️</div>');
   if(call.procesando) avatar.classList.add("hablando");
   stage.appendChild(avatar);
-  stage.appendChild(el('<div class="call-status">'+(call.procesando?"El prospecto está respondiendo…":(call.escuchando?"Escuchando…":"Presiona el micrófono y habla"))+'</div>'));
+  stage.appendChild(el('<div class="call-status">'+(call.procesando?"El prospecto está respondiendo…":(call.escuchando?"Escuchando… pulsa de nuevo para enviar":"Presiona el micrófono y habla"))+'</div>'));
   const micBtn = el('<button class="mic-btn">🎙️</button>');
   if(call.escuchando) micBtn.classList.add("on");
   micBtn.disabled = call.procesando;
