@@ -282,9 +282,26 @@ function manejarTranscripcionFinal(texto, chatCardRef){
 let bufferTranscripcion = "";
 let temporizadorEnvio = null;
 let micDetenidoManualmente = true;
+// El reconocimiento de voz del navegador solo entrega texto "final" cuando
+// detecta una pausa; si en ese instante el vendedor es cortado (porque el
+// navegador reinicia el reconocimiento solo, o porque él presiona "parar"),
+// lo último que estaba diciendo queda solo como texto "parcial" (interino) y
+// se perdía — esto era lo que hacía que no se tomara el mensaje completo.
+// Aquí se guarda ese último fragmento parcial para poder incluirlo siempre,
+// tanto al reiniciar el reconocimiento como al enviar el mensaje.
+let ultimaParcialPendiente = "";
 
 function limpiarTemporizadorEnvio(){
   if(temporizadorEnvio){ clearTimeout(temporizadorEnvio); temporizadorEnvio = null; }
+}
+
+// Vuelca a bufferTranscripcion cualquier fragmento parcial que todavía no se
+// hubiera confirmado como "final", para no perder las últimas palabras.
+function volcarParcialPendiente(){
+  if(ultimaParcialPendiente.trim()){
+    bufferTranscripcion = (bufferTranscripcion + " " + ultimaParcialPendiente).trim();
+  }
+  ultimaParcialPendiente = "";
 }
 
 function toggleMicrofono(){
@@ -294,12 +311,15 @@ function toggleMicrofono(){
     return;
   }
   if(call.escuchando){
-    // El vendedor detiene el micrófono a propósito: envía de inmediato lo
-    // que ya se había dicho, sin esperar la pausa configurada.
+    // El vendedor detiene el micrófono a propósito: antes de leer el buffer,
+    // se vuelca cualquier fragmento parcial pendiente (lo último que dijo,
+    // que el navegador todavía no había marcado como "final") para que
+    // nunca se pierdan las últimas palabras de su mensaje.
     micDetenidoManualmente = true;
     limpiarTemporizadorEnvio();
     recognizer && recognizer.stop();
     call.escuchando = false;
+    volcarParcialPendiente();
     const texto = bufferTranscripcion.trim();
     bufferTranscripcion = "";
     call.caption = "";
@@ -310,6 +330,7 @@ function toggleMicrofono(){
   window.speechSynthesis && window.speechSynthesis.cancel();
   micDetenidoManualmente = false;
   bufferTranscripcion = "";
+  ultimaParcialPendiente = "";
   limpiarTemporizadorEnvio();
   recognizer = crearReconocedor(
     (textoFinal)=>{
@@ -317,24 +338,29 @@ function toggleMicrofono(){
       // Solo se acumula: el envío automático por pausa queda desactivado
       // a propósito (modo push-to-talk) para no cortar al vendedor.
       bufferTranscripcion = (bufferTranscripcion + " " + textoFinal).trim();
+      ultimaParcialPendiente = ""; // ya quedó confirmado como final, no hay que arrastrarlo
       STATE.call.caption = bufferTranscripcion + " …";
       render();
     },
     (parcial)=>{
+      ultimaParcialPendiente = parcial;
       const combinado = (bufferTranscripcion ? bufferTranscripcion + " " : "") + parcial;
       STATE.call.caption = combinado;
       render();
     },
     ()=>{
-      // El navegador corta el reconocimiento tras unos segundos de silencio
-      // aunque esté en modo "continuous". Si el vendedor no lo detuvo a
-      // propósito y la llamada sigue activa, se reinicia solo para no
-      // interrumpir mientras sigue dando información.
+      // El navegador corta el reconocimiento tras unos segundos (incluso en
+      // modo "continuous", algunos navegadores lo hacen igual pasado cierto
+      // tiempo). Antes de reiniciarlo, se vuelca el fragmento parcial
+      // pendiente para no perder lo que se dijo justo antes del corte.
+      volcarParcialPendiente();
       if(!micDetenidoManualmente && STATE.call.active && STATE.call.escuchando){
+        STATE.call.caption = bufferTranscripcion + " …";
+        render();
         setTimeout(()=>{
           if(micDetenidoManualmente || !STATE.call.active || !STATE.call.escuchando) return;
           try{ recognizer.start(); }catch(e){ /* puede fallar si ya estaba iniciando; se ignora */ }
-        }, 150);
+        }, 50);
       } else {
         STATE.call.escuchando = false; render();
       }
