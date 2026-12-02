@@ -3,6 +3,33 @@
 
 const ARC_KEYS = ["prospectar", "quimica", "diagnostico", "presentacion", "objeciones", "cierre", "reventa"];
 
+// Ponderación oficial de cada ARC sobre el total de 100 puntos.
+const PESOS_ARC = {
+  prospectar: 10,
+  quimica: 15,
+  diagnostico: 25,
+  presentacion: 15,
+  objeciones: 15,
+  cierre: 15,
+  reventa: 5,
+};
+
+// La IA a veces calcula mal el ponderado (p. ej. devuelve la simple suma de
+// las 7 calificaciones de 0 a 10, que da máximo 70, no 100). Para que la
+// puntuación total SIEMPRE sea un ponderado correcto sobre 100, se calcula
+// aquí de forma determinística a partir de las calificaciones individuales
+// (cada una de 0 a 10) en vez de confiar en el número que devuelva la IA.
+function calcularPuntuacionTotal(arc) {
+  if (!arc) return 0;
+  let total = 0;
+  for (const key of ARC_KEYS) {
+    const puntuacion = Number(arc[key] && arc[key].puntuacion) || 0;
+    const peso = PESOS_ARC[key] || 0;
+    total += (puntuacion / 10) * peso;
+  }
+  return Math.round(total);
+}
+
 function instruccionesBase() {
   return `Actúas como SIMULADOR, EVALUADOR y ENTRENADOR DE VENTAS para el equipo comercial de IAC (Ingeniería Asistida por Computador), usando la metodología de las 7 ARC, en una SIMULACIÓN DE LLAMADA telefónica (no un chat de texto).
 
@@ -183,4 +210,4 @@ Responde ÚNICAMENTE con un JSON (sin texto adicional) con esta forma exacta:
   return [{ role: "system", content: instruccion }];
 }
 
-module.exports = { ARC_KEYS, promptTurno, promptEvaluacion };
+module.exports = { ARC_KEYS, promptTurno, promptEvaluacion, calcularPuntuacionTotal };

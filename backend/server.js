@@ -7,7 +7,7 @@ const { v4: uuidv4 } = require("uuid");
 const store = require("./store");
 const ai = require("./ai");
 const mailer = require("./mailer");
-const { promptTurno, promptEvaluacion } = require("./prompts");
+const { promptTurno, promptEvaluacion, calcularPuntuacionTotal } = require("./prompts");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -169,6 +169,11 @@ app.post("/api/simular/evaluar", async (req, res) => {
     // también el análisis de venta cruzada al final; con el límite anterior
     // (1600) la respuesta se cortaba antes de llegar a ese campo.
     const data = await ai.generarJSON(mensajes, { maxTokens: 2400 });
+    // La puntuación total ponderada se recalcula aquí siempre (no se confía
+    // en el número que devuelve la IA), para garantizar que el total sea
+    // realmente sobre 100 y no, por ejemplo, la suma simple de las 7
+    // calificaciones de 0 a 10 (que daría máximo 70).
+    data.puntuacionTotal = calcularPuntuacionTotal(data.arc);
 
     const registro = store.addSimulacion(userId, {
       fecha: Date.now(),
