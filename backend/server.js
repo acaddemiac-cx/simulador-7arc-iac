@@ -149,7 +149,10 @@ app.post("/api/simular/turno", async (req, res) => {
     res.json({ texto });
   } catch (e) {
     console.error(e);
-    res.status(500).json({ error: "Error generando la respuesta del prospecto", detalle: String((e && e.message) || e).slice(0, 300) });
+    if (e && e.limiteIA) {
+      return res.status(503).json({ error: e.message, codigo: "limite_diario_ia" });
+    }
+    res.status(500).json({ error: "Error generando la respuesta del prospecto" });
   }
 });
 
@@ -202,6 +205,9 @@ app.post("/api/simular/evaluar", async (req, res) => {
     }
   } catch (e) {
     console.error(e);
+    if (e && e.limiteIA) {
+      return res.status(503).json({ error: e.message, codigo: "limite_diario_ia" });
+    }
     res.status(500).json({ error: "Error generando la evaluación" });
   }
 });

@@ -45,8 +45,11 @@ async function api(path, opts={}){
   const r = await fetch(API + path, {...opts, headers: {...headers, ...(opts.headers||{})}});
   if(!r.ok){
     let msg = "Error " + r.status;
-    try{ const j = await r.json(); if(j.error) msg = j.error; }catch(e){}
-    throw new Error(msg);
+    let codigo = null;
+    try{ const j = await r.json(); if(j.error) msg = j.error; if(j.codigo) codigo = j.codigo; }catch(e){}
+    const err = new Error(msg);
+    err.codigo = codigo;
+    throw err;
   }
   return r.json();
 }
@@ -280,7 +283,8 @@ async function turnoProspecto(){
     await hablar(r.texto, STATE.vozGenero);
   }catch(e){
     console.warn(e);
-    call.mensajes.push({rol:"sistema", texto:"No se pudo obtener respuesta del prospecto. Intenta de nuevo."});
+    const esLimiteIA = e && e.codigo === "limite_diario_ia";
+    call.mensajes.push({rol:"sistema", texto: esLimiteIA ? e.message : "No se pudo obtener respuesta del prospecto. Intenta de nuevo."});
     call.procesando = false; render();
   }
 }
@@ -422,7 +426,8 @@ async function finalizarYEvaluar(){
     loadMisResultados();
   }catch(e){
     console.warn(e);
-    showToast("No se pudo generar la evaluación. Intenta nuevamente.", true);
+    const esLimiteIA = e && e.codigo === "limite_diario_ia";
+    showToast(esLimiteIA ? e.message : "No se pudo generar la evaluación. Intenta nuevamente.", true);
   }
   call.evaluando = false;
   render();

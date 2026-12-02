@@ -47,25 +47,54 @@ if (PROVIDER === "azure") {
   client = new OpenAI({ apiKey, baseURL: "https://api.groq.com/openai/v1" });
 }
 
+// Como el proveedor de IA es gratuito (sin costo para IAC), tiene límites
+// duros de solicitudes/tokens por minuto y por día. Cuando se alcanzan,
+// la API responde con error 429. En vez de dejar que eso se vea como un
+// error genérico/roto para el comercial, se normaliza aquí en un error con
+// `.limiteIA = true` y un mensaje amigable, para que server.js pueda
+// responder con un código específico ("limite_diario_ia") que el frontend
+// sabe mostrar de forma clara (en vez de invitar a reintentar sin parar).
+function normalizarError(e) {
+  if (e && e.status === 429) {
+    const err = new Error(
+      "Se alcanzó el límite gratuito de uso de IA por ahora. Por favor espera unos minutos y vuelve a intentarlo."
+    );
+    err.limiteIA = true;
+    err.causaOriginal = e.message;
+    return err;
+  }
+  return e;
+}
+
 async function generarTexto(mensajes, opts = {}) {
-  const resp = await client.chat.completions.create({
-    model: modelo,
-    messages: mensajes,
-    temperature: opts.temperature ?? 0.8,
-    max_tokens: opts.maxTokens ?? 350,
-  });
+  let resp;
+  try {
+    resp = await client.chat.completions.create({
+      model: modelo,
+      messages: mensajes,
+      temperature: opts.temperature ?? 0.8,
+      max_tokens: opts.maxTokens ?? 350,
+    });
+  } catch (e) {
+    throw normalizarError(e);
+  }
   store.registrarUsoIA(resp.usage && resp.usage.total_tokens);
   return resp.choices[0].message.content.trim();
 }
 
 async function generarJSON(mensajes, opts = {}) {
-  const resp = await client.chat.completions.create({
-    model: modelo,
-    messages: mensajes,
-    temperature: opts.temperature ?? 0.4,
-    max_tokens: opts.maxTokens ?? 1500,
-    response_format: { type: "json_object" },
-  });
+  let resp;
+  try {
+    resp = await client.chat.completions.create({
+      model: modelo,
+      messages: mensajes,
+      temperature: opts.temperature ?? 0.4,
+      max_tokens: opts.maxTokens ?? 1500,
+      response_format: { type: "json_object" },
+    });
+  } catch (e) {
+    throw normalizarError(e);
+  }
   store.registrarUsoIA(resp.usage && resp.usage.total_tokens);
   const texto = resp.choices[0].message.content;
   try {
