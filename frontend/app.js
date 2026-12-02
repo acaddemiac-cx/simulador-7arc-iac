@@ -235,12 +235,34 @@ async function guardarNombre(nombre, email){
 
 /* ---------------- Simulación de llamada ---------------- */
 
+// Detecta, a partir de lo que el comercial escribió en "Describe brevemente
+// el escenario", si se trata de un cliente NUEVO/en frío (primer contacto,
+// sin relación previa con IAC) o un cliente EXISTENTE (ya tuvo contacto
+// previo / ya es cliente). Esto se usa solo cuando el comercial deja el
+// selector en "Detectar automático"; si no logra identificarlo con
+// confianza, devuelve "no_especificado" y la práctica se comporta como
+// antes de este ajuste.
+function clasificarTipoCliente(escenario){
+  const texto = (escenario || "").toLowerCase();
+  const pistasExistente = /ya\s+(es\s+)?client|cliente\s+(actual|existente|de\s+hace)|ya\s+usa|ya\s+tiene\s+licencia|ya\s+trabaja\s+con\s+iac|ya\s+conoce\s+(a\s+)?iac|contacto\s+(previo|anterior)|ya\s+ha\s+tenido\s+contacto|ya\s+compr[oó]|renovaci[oó]n|fideliza|venta\s+cruzada|cross-?sell|upsell/;
+  const pistasNuevo = /en\s+fr[ií]o|primer\s+contacto|primera\s+vez\s+que|nunca\s+ha\s+trabajado|no\s+conoce\s+(a\s+)?iac|prospecto\s+nuevo|cliente\s+nuevo|lead\s+nuevo|sin\s+contacto\s+previo|no\s+es\s+cliente|jam[aá]s\s+ha\s+usado/;
+  if(pistasNuevo.test(texto)) return "nuevo";
+  if(pistasExistente.test(texto)) return "existente";
+  return "no_especificado";
+}
+
+function etiquetaTipoCliente(tipoCliente){
+  if(tipoCliente === "nuevo") return "🧊 Cliente nuevo / en frío";
+  if(tipoCliente === "existente") return "🤝 Cliente existente (contacto previo)";
+  return "";
+}
+
 function iniciarLlamada(opts){
   micDetenidoManualmente = true;
   if(temporizadorEnvio){ clearTimeout(temporizadorEnvio); temporizadorEnvio = null; }
   bufferTranscripcion = "";
   recognizer && recognizer.stop && recognizer.stop();
-  STATE.call = {active:true, mensajes:[], escenario:opts.escenario, nivel:opts.nivel, producto:opts.producto, nombreProspecto:opts.nombreProspecto||"", escuchando:false, procesando:false, evaluando:false, resultado:null, caption:""};
+  STATE.call = {active:true, mensajes:[], escenario:opts.escenario, nivel:opts.nivel, producto:opts.producto, nombreProspecto:opts.nombreProspecto||"", tipoCliente:opts.tipoCliente||"no_especificado", escuchando:false, procesando:false, evaluando:false, resultado:null, caption:""};
   render();
 }
 
@@ -251,7 +273,7 @@ async function turnoProspecto(){
     const r = await api("/api/simular/turno", {method:"POST", body: JSON.stringify({
       nivel: call.nivel, escenario: call.escenario, producto: call.producto, transcripcion: call.mensajes,
       nombreVendedor: STATE.nombre || "", generoProspecto: STATE.vozGenero || "mujer",
-      nombreProspecto: call.nombreProspecto || ""
+      nombreProspecto: call.nombreProspecto || "", tipoCliente: call.tipoCliente || "no_especificado"
     })});
     call.mensajes.push({rol:"prospecto", texto:r.texto});
     call.procesando = false; render();
@@ -393,7 +415,8 @@ async function finalizarYEvaluar(){
   call.evaluando = true; render();
   try{
     const r = await api("/api/simular/evaluar", {method:"POST", body: JSON.stringify({
-      userId: STATE.userId, nivel: call.nivel, escenario: call.escenario, producto: call.producto, transcripcion: call.mensajes
+      userId: STATE.userId, nivel: call.nivel, escenario: call.escenario, producto: call.producto, transcripcion: call.mensajes,
+      tipoCliente: call.tipoCliente || "no_especificado"
     })});
     call.resultado = r.evaluacion;
     loadMisResultados();
@@ -555,6 +578,12 @@ function renderSimular(){
       <input id="txtNombreProspecto" placeholder="Ej: Juliana Restrepo — si lo dejas vacío, la IA inventa uno">
       <label>Describe brevemente el escenario</label>
       <textarea id="txtEscenario" rows="3" placeholder="Ej: Gerente de planta de una empresa de manufactura, interesado en SOLIDWORKS Simulation porque tuvo una falla estructural en un diseño reciente."></textarea>
+      <label>Tipo de cliente</label>
+      <select id="selTipoCliente">
+        <option value="auto" selected>Detectar automáticamente según el escenario</option>
+        <option value="nuevo">Cliente nuevo / en frío (primer contacto, sin venta cruzada)</option>
+        <option value="existente">Cliente existente (ya tuvo contacto previo con IAC)</option>
+      </select>
       <button class="btn" id="btnIniciar">Iniciar llamada</button>
     </div>`);
     const sel = $("#selProducto", card);
@@ -574,15 +603,19 @@ function renderSimular(){
       localStorage.setItem("sim7arc_vozGenero", vozGenero);
       const nombreProspecto = $("#txtNombreProspecto",card).value.trim();
       const escenario = $("#txtEscenario",card).value.trim() || ("Prospecto interesado en "+producto+", generado libremente por la IA según el nivel elegido.");
-      iniciarLlamada({producto, nivel, escenario, nombreProspecto});
+      const seleccionTipoCliente = $("#selTipoCliente",card).value;
+      const tipoCliente = seleccionTipoCliente === "auto" ? clasificarTipoCliente(escenario) : seleccionTipoCliente;
+      iniciarLlamada({producto, nivel, escenario, nombreProspecto, tipoCliente});
     };
     wrap.appendChild(card);
     return wrap;
   }
 
+  const etiquetaTipo = etiquetaTipoCliente(call.tipoCliente);
   wrap.appendChild(el(`<div class="card">
     <h3>${escapeHtml(call.producto)} · Nivel ${call.nivel} <span class="small">(${escapeHtml(call.escenario)})</span></h3>
     ${call.nombreProspecto ? '<p class="small" style="margin-top:4px;">Cliente: <b>'+escapeHtml(call.nombreProspecto)+'</b></p>' : ''}
+    ${etiquetaTipo ? '<p class="small" style="margin-top:4px;"><b>'+escapeHtml(etiquetaTipo)+'</b></p>' : ''}
   </div>`));
 
   if(call.resultado){

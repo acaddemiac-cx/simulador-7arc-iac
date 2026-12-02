@@ -47,7 +47,28 @@ function catalogoResumen(catalogo, producto) {
     .join(" | ");
 }
 
-function fichaProspecto(nivel, escenario, producto, nombreVendedor, generoProspecto, nombreProspecto, catalogo) {
+// Texto que explica, tanto al prospecto (fichaProspecto) como al evaluador
+// (promptEvaluacion), qué tipo de relación hay entre el prospecto y IAC —
+// esto es clave para que el prospecto actúe coherente (un cliente nuevo no
+// puede "ya conocer" a IAC) y para que la evaluación (sobre todo la venta
+// cruzada) tenga sentido con el escenario que se está practicando.
+function descripcionTipoCliente(tipoCliente) {
+  if (tipoCliente === "nuevo") {
+    return {
+      prospecto: `TIPO DE CLIENTE: NUEVO / EN FRÍO. Es la primera vez que alguien de IAC te contacta. NO conoces a IAC, no sabes qué otras líneas o productos maneja, no tienes ninguna relación ni confianza previa con la empresa ni con quien te llama. Actúa con la distancia/cautela natural de un primer contacto (no reconoces el nombre de la empresa de entrada, puede que no tengas tiempo o interés inicial, hay que ganarse tu atención desde cero).`,
+      evaluador: `TIPO DE CLIENTE: NUEVO / EN FRÍO (primer contacto, sin relación previa con IAC). Esto es una llamada de prospección pura: no hay una relación existente que aprovechar.`,
+    };
+  }
+  if (tipoCliente === "existente") {
+    return {
+      prospecto: `TIPO DE CLIENTE: EXISTENTE (ya tuviste contacto previo con IAC, ya la conoces y probablemente ya usas o has usado alguno de sus productos/servicios). Refleja esa relación: puedes referirte a IAC con familiaridad, mencionar tu experiencia previa (buena o con matices) si viene al caso, y es más natural que compartas otras necesidades de tu empresa si el vendedor pregunta bien, precisamente porque ya hay algo de confianza construida.`,
+      evaluador: `TIPO DE CLIENTE: EXISTENTE (ya tuvo contacto previo con IAC / ya es cliente). Aquí sí aplica evaluar con más exigencia la gestión de la relación y la venta cruzada o upsell, porque ya existe una base de confianza que el vendedor debería aprovechar.`,
+    };
+  }
+  return { prospecto: "", evaluador: "" };
+}
+
+function fichaProspecto(nivel, escenario, producto, nombreVendedor, generoProspecto, nombreProspecto, catalogo, tipoCliente) {
   const niveles = {
     1: "NIVEL 1 — INICIAL: necesidad relativamente clara, dispuesto a conversar, responde bien a buenas preguntas, pocas barreras, una objeción principal, señales de compra visibles. Debe existir algo de resistencia natural, no digas sí a todo. PREGUNTAS TÉCNICAS: haz 1 o 2 preguntas básicas sobre el producto (qué incluye, compatibilidad, soporte) para confirmar que el vendedor conoce lo esencial de lo que vende. COTIZACIÓN/CIERRE: aceptas que te envíen una cotización o agendar el siguiente paso con relativa facilidad, pero SOLO después de que el vendedor haya conectado el producto con tu necesidad real — no antes, aunque sea el nivel más fácil.",
     2: "NIVEL 2 — INTERMEDIO: entregas información progresivamente, necesitas confianza antes de abrirte, no revelas motivación/presupuesto/urgencia de inmediato, presentas 1-2 objeciones, comparas alternativas, señales de compra sutiles. PREGUNTAS TÉCNICAS: haz 2 o 3 preguntas más específicas del producto/línea (requisitos técnicos, licenciamiento, integración con lo que ya usas, diferencias frente a una alternativa que conoces); si el vendedor responde con generalidades o evade ('eso se lo explico después'), nota la falta de profundidad y vuelve a preguntar o insiste. COTIZACIÓN/CIERRE: solo aceptas avanzar a cotización o a un siguiente paso concreto si el vendedor diagnosticó bien tu necesidad Y conectó la propuesta con ella; si solo presentó sin haber indagado lo suficiente, pide tiempo para pensarlo o compararlo con otras opciones en vez de comprometerte.",
@@ -63,15 +84,20 @@ function fichaProspecto(nivel, escenario, producto, nombreVendedor, generoProspe
   const instruccionNombreProspecto = nombreProspecto
     ? `Tu nombre como prospecto en esta llamada ES, OBLIGATORIAMENTE: "${nombreProspecto}". Es un dato ya fijado, no lo cambies ni inventes otro: si te preguntan tu nombre o te saludan por él, respóndelo/acéptalo tal cual, y si en algún momento te refieres a ti mismo/a, usa exactamente ese nombre (o solo tu nombre de pila, como haría una persona real). NUNCA te presentes con un nombre distinto a "${nombreProspecto}" durante esta llamada.`
     : `No se fijó un nombre específico para el prospecto: si en algún momento das tu propio nombre, invéntate ${nombreGenerico} y mantén ESE MISMO nombre de forma consistente durante el resto de la llamada (no cambies de nombre a mitad de la conversación).`;
-  const catalogoOtrasLineas = catalogoResumen(catalogo, producto);
+  // La venta cruzada parte de que ya existe algo de relación/confianza con
+  // IAC; si el escenario es explícitamente un cliente NUEVO/en frío, no
+  // tiene sentido que "ya tenga" otra necesidad que conecte con IAC, así
+  // que esta parte se omite por completo para ese caso.
+  const catalogoOtrasLineas = tipoCliente === "nuevo" ? "" : catalogoResumen(catalogo, producto);
   const instruccionNecesidadCruzada = catalogoOtrasLineas
     ? `NECESIDAD ADICIONAL OCULTA (venta cruzada): además de lo relacionado con "${producto}", tu empresa tiene en este momento OTRA necesidad real, de un problema o proyecto distinto, que calza con alguna de estas otras líneas/productos que también ofrece IAC: ${catalogoOtrasLineas}. Elige internamente UNA sola de esas líneas y define en tu ficha secreta en qué consiste esa otra necesidad (concreta y creíble para tu tipo de empresa). NO la menciones tú mismo/a de entrada ni la ofrezcas espontáneamente. Solo revélala si el vendedor hace un buen diagnóstico amplio del negocio (p. ej. pregunta qué otros retos o proyectos tienen, cómo trabajan en general, qué más les preocupa, no solo lo del producto puntual que motivó la llamada) — en ese caso, menciónala de forma natural y breve, como de pasada. Si el vendedor identifica esa necesidad y la conecta con lo que IAC más ofrece, muestra interés genuino en explorarla también (sin que esta llamada tenga que resolverla). Si el vendedor nunca indaga más allá del producto puntual, esa necesidad se queda sin mencionar — no es tu trabajo sacarla a relucir.`
     : "";
+  const instruccionTipoCliente = descripcionTipoCliente(tipoCliente).prospecto;
   return `CONFIGURACIÓN DE ESTA LLAMADA
 Empresa que vende: IAC (Ingeniería Asistida por Computador) — ingeniería, manufactura, consultoría e implementación de software CAD/CAM/PLM/BIM e IA (SOLIDWORKS, Bentley, Microsoft Power Platform, soluciones de IA, etc.).
 Producto/línea foco de esta práctica: ${producto}
 Escenario: ${escenario}
-Nivel de dificultad: ${niveles[nivel] || niveles[2]}
+${instruccionTipoCliente ? instruccionTipoCliente + "\n" : ""}Nivel de dificultad: ${niveles[nivel] || niveles[2]}
 Género del prospecto que interpretas: ${genero}. ${concordancia}
 ${instruccionNombreProspecto}
 Nombre de quien te está llamando (el vendedor/a de IAC): ${nombreVendedor ? `"${nombreVendedor}"` : "no te lo han dicho todavía"}.${
@@ -85,14 +111,14 @@ Antes de responder nada al vendedor, construye INTERNAMENTE (no la muestres) una
 El vendedor te está llamando. Responde la llamada como el prospecto (ej. "¿Aló?", "Buenas, ¿quién habla?") y sigue la conversación en personaje, con frases cortas y naturales de una llamada telefónica real.`;
 }
 
-function promptTurno({ nivel, escenario, producto, transcripcion, nombreVendedor, generoProspecto, nombreProspecto, catalogo }) {
+function promptTurno({ nivel, escenario, producto, transcripcion, nombreVendedor, generoProspecto, nombreProspecto, catalogo, tipoCliente }) {
   return [
     {
       role: "system",
       content:
         instruccionesBase() +
         "\n\n" +
-        fichaProspecto(nivel, escenario, producto, nombreVendedor, generoProspecto, nombreProspecto, catalogo),
+        fichaProspecto(nivel, escenario, producto, nombreVendedor, generoProspecto, nombreProspecto, catalogo, tipoCliente),
     },
     ...transcripcion.map((m) => ({
       role: m.rol === "vendedor" ? "user" : "assistant",
@@ -101,12 +127,28 @@ function promptTurno({ nivel, escenario, producto, transcripcion, nombreVendedor
   ];
 }
 
-function promptEvaluacion({ nivel, producto, transcripcion, catalogo }) {
+function promptEvaluacion({ nivel, producto, escenario, transcripcion, catalogo, tipoCliente }) {
   const texto = transcripcion.map((m) => (m.rol === "vendedor" ? "VENDEDOR: " : "PROSPECTO: ") + m.texto).join("\n");
-  const catalogoOtrasLineas = catalogoResumen(catalogo, producto);
-  const instruccionVentaCruzada = catalogoOtrasLineas
-    ? `\nADEMÁS, revisa específicamente la VENTA CRUZADA: el prospecto tenía la posibilidad de mencionar una necesidad adicional, de otra línea/producto de IAC distinta a "${producto}" (el catálogo completo de IAC incluye, entre otras: ${catalogoOtrasLineas}). Revisa la transcripción: (a) si el prospecto llegó a mencionar o insinuar otra necesidad/proyecto distinto al producto foco, (b) si el vendedor hizo preguntas de diagnóstico lo bastante amplias (más allá del producto puntual) como para que eso saliera a relucir, y (c) si, al detectarla, el vendedor la conectó con lo que IAC ofrece o al menos tomó nota para dar seguimiento. Esto debe reflejarse tanto en el puntaje de "diagnostico" y "reventa" como en el campo "ventaCruzada" de tu respuesta.`
-    : "";
+  const infoTipoCliente = descripcionTipoCliente(tipoCliente).evaluador;
+
+  let instruccionVentaCruzada = "";
+  if (tipoCliente === "nuevo") {
+    // Un cliente nuevo/en frío no "ya tiene" una relación con IAC de la que
+    // surja una necesidad cruzada: aquí no aplica, y no se debe penalizar al
+    // vendedor por no haberla explorado. Se deja explícito en la evaluación
+    // para que el comentario sea coherente con el escenario practicado.
+    instruccionVentaCruzada = `\nSobre VENTA CRUZADA: este fue un cliente NUEVO/EN FRÍO (primer contacto, sin relación previa con IAC), así que la venta cruzada NO aplica en esta llamada — es prospección pura. En el campo "ventaCruzada" responde {"huboOportunidad": false, "laDetecto": false, "comentario": "No aplica: es un cliente nuevo/en frío en su primer contacto con IAC; en esta etapa el foco correcto es la prospección y el primer diagnóstico, no la venta cruzada."} (ajusta el texto si hace falta, pero mantén el sentido). NO penalices el puntaje de diagnóstico o reventa por la ausencia de venta cruzada en este caso.`;
+  } else {
+    const catalogoOtrasLineas = catalogoResumen(catalogo, producto);
+    if (catalogoOtrasLineas) {
+      instruccionVentaCruzada = `\nADEMÁS, revisa específicamente la VENTA CRUZADA: el prospecto tenía la posibilidad de mencionar una necesidad adicional, de otra línea/producto de IAC distinta a "${producto}" (el catálogo completo de IAC incluye, entre otras: ${catalogoOtrasLineas}). Revisa la transcripción: (a) si el prospecto llegó a mencionar o insinuar otra necesidad/proyecto distinto al producto foco, (b) si el vendedor hizo preguntas de diagnóstico lo bastante amplias (más allá del producto puntual) como para que eso saliera a relucir, y (c) si, al detectarla, el vendedor la conectó con lo que IAC ofrece o al menos tomó nota para dar seguimiento. Esto debe reflejarse tanto en el puntaje de "diagnostico" y "reventa" como en el campo "ventaCruzada" de tu respuesta.${
+        tipoCliente === "existente"
+          ? " Al ser un cliente EXISTENTE, sé más exigente con esto: ya había una relación previa que el vendedor debía aprovechar para indagar más allá del producto puntual."
+          : ""
+      }`;
+    }
+  }
+
   const instruccion = `La llamada ha finalizado. Ahora SALES del personaje de prospecto y actúas como ENTRENADOR DE VENTAS 7 ARC, evaluando el desempeño del vendedor en la siguiente transcripción de la llamada (mensajes "VENDEDOR" y "PROSPECTO"):
 
 ---TRANSCRIPCIÓN---
@@ -114,8 +156,9 @@ ${texto}
 ---FIN TRANSCRIPCIÓN---
 
 Nivel de dificultad: ${nivel}. Producto/línea: ${producto}.
-
-Evalúa cada una de las 7 ARC de 0 a 10, siendo exigente, realista y constructivo (no regales puntuaciones). No confundas hablar mucho con vender bien, ni ser simpático con generar confianza, ni hacer muchas preguntas con diagnosticar bien, ni responder una objeción con haberla resuelto.
+Escenario practicado: ${escenario || "(no especificado)"}
+${infoTipoCliente ? infoTipoCliente + "\n" : ""}
+Evalúa cada una de las 7 ARC de 0 a 10, siendo exigente, realista y constructivo (no regales puntuaciones). No confundas hablar mucho con vender bien, ni ser simpático con generar confianza, ni hacer muchas preguntas con diagnosticar bien, ni responder una objeción con haberla resuelto. Tu evaluación y tus comentarios deben ser coherentes con el escenario y el tipo de cliente descritos arriba — no des retroalimentación genérica que ignore ese contexto.
 ${instruccionVentaCruzada}
 
 Responde ÚNICAMENTE con un JSON (sin texto adicional) con esta forma exacta:

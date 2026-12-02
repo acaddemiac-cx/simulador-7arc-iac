@@ -132,7 +132,7 @@ app.delete("/api/productos/:id", requiereAdmin, (req, res) => {
 
 app.post("/api/simular/turno", async (req, res) => {
   try {
-    const { nivel, escenario, producto, transcripcion, nombreVendedor, generoProspecto, nombreProspecto } = req.body || {};
+    const { nivel, escenario, producto, transcripcion, nombreVendedor, generoProspecto, nombreProspecto, tipoCliente } = req.body || {};
     if (!producto || !transcripcion) return res.status(400).json({ error: "Faltan datos" });
     const mensajes = promptTurno({
       nivel: nivel || 2,
@@ -143,6 +143,7 @@ app.post("/api/simular/turno", async (req, res) => {
       generoProspecto: generoProspecto || "mujer",
       nombreProspecto: nombreProspecto || "",
       catalogo: store.listProductos(),
+      tipoCliente: tipoCliente || "no_especificado",
     });
     const texto = await ai.generarTexto(mensajes, { maxTokens: 220 });
     res.json({ texto });
@@ -154,9 +155,16 @@ app.post("/api/simular/turno", async (req, res) => {
 
 app.post("/api/simular/evaluar", async (req, res) => {
   try {
-    const { userId, nivel, escenario, producto, transcripcion } = req.body || {};
+    const { userId, nivel, escenario, producto, transcripcion, tipoCliente } = req.body || {};
     if (!userId || !producto || !transcripcion) return res.status(400).json({ error: "Faltan datos" });
-    const mensajes = promptEvaluacion({ nivel: nivel || 2, producto, transcripcion, catalogo: store.listProductos() });
+    const mensajes = promptEvaluacion({
+      nivel: nivel || 2,
+      producto,
+      escenario: escenario || "",
+      transcripcion,
+      catalogo: store.listProductos(),
+      tipoCliente: tipoCliente || "no_especificado",
+    });
     // Se sube el límite de tokens porque el JSON de evaluación ahora incluye
     // también el análisis de venta cruzada al final; con el límite anterior
     // (1600) la respuesta se cortaba antes de llegar a ese campo.
