@@ -149,7 +149,7 @@ app.post("/api/simular/turno", async (req, res) => {
     res.json({ texto });
   } catch (e) {
     console.error(e);
-    res.status(500).json({ error: "Error generando la respuesta del prospecto" });
+    res.status(500).json({ error: "Error generando la respuesta del prospecto", detalle: String((e && e.message) || e).slice(0, 300) });
   }
 });
 
