@@ -12,6 +12,17 @@ const ARC_LABELS = {
   prospectar:"Prospectar", quimica:"Química y Confianza", diagnostico:"Diagnóstico",
   presentacion:"Presentación", objeciones:"Manejo de Objeciones", cierre:"Cierre", reventa:"Reventa y Referidos"
 };
+// Cada ARC se califica de 0 a 10, pero no todas pesan igual dentro del total
+// de 100 (debe coincidir con PESOS_ARC en backend/prompts.js). Se muestra en
+// la interfaz para que quede claro por qué 7 criterios de 0 a 10 no suman
+// simplemente 70, sino que cada uno aporta una cantidad distinta de puntos
+// al total sobre 100.
+const PESOS_ARC = {
+  prospectar: 10, quimica: 15, diagnostico: 25, presentacion: 15, objeciones: 15, cierre: 15, reventa: 5
+};
+function ptsArc(puntuacion, key){
+  return Math.round(((puntuacion||0)/10) * (PESOS_ARC[key]||0) * 10) / 10;
+}
 
 function uuid(){
   if(crypto.randomUUID) return crypto.randomUUID();
@@ -689,9 +700,11 @@ function renderResultadoEvaluacion(data, call){
   topRow.appendChild(btnPdf);
   c.appendChild(topRow);
   c.appendChild(el('<h3 style="margin-top:14px;">Puntuación por ARC</h3>'));
+  c.appendChild(el('<p class="small" style="margin-top:-6px;">Cada ARC se califica de 0 a 10, pero no todas pesan igual dentro del total de 100 (se indica el peso de cada una junto a los puntos que aporta).</p>'));
   ARC_KEYS.forEach(k=>{
     const a = (data.arc && data.arc[k]) || {puntuacion:0,comentario:""};
-    const row = el('<div class="arcbar-row"><div class="arcbar-label">'+ARC_LABELS[k]+'</div><div class="arcbar-track"><div class="arcbar-fill" style="width:'+((a.puntuacion||0)*10)+'%"></div></div><div class="arcbar-val">'+(a.puntuacion||0)+'/10</div></div>');
+    const pts = ptsArc(a.puntuacion, k);
+    const row = el('<div class="arcbar-row"><div class="arcbar-label">'+ARC_LABELS[k]+' <span class="small">('+PESOS_ARC[k]+'% del total)</span></div><div class="arcbar-track"><div class="arcbar-fill" style="width:'+((a.puntuacion||0)*10)+'%"></div></div><div class="arcbar-val">'+(a.puntuacion||0)+'/10 · '+pts+' pts</div></div>');
     c.appendChild(row);
     if(a.comentario) c.appendChild(el('<p class="small" style="margin:-2px 0 10px 0;">'+escapeHtml(a.comentario)+'</p>'));
   });
@@ -765,7 +778,7 @@ function descargarPdfEvaluacion(data, call){
     titulo("Puntuación por ARC");
     ARC_KEYS.forEach(k=>{
       const a = (data.arc && data.arc[k]) || {puntuacion:0,comentario:""};
-      parrafo((ARC_LABELS[k]||k) + ": " + (a.puntuacion||0) + "/10", {bold:true});
+      parrafo((ARC_LABELS[k]||k) + " (" + PESOS_ARC[k] + "% del total): " + (a.puntuacion||0) + "/10 · " + ptsArc(a.puntuacion, k) + " pts", {bold:true});
       if(a.comentario) parrafo(a.comentario, {size:10});
     });
 
@@ -812,7 +825,8 @@ function renderTablero(){
     ARC_KEYS.forEach(k=>prom[k]=Math.round((prom[k]/n)*10)/10);
     const c = el('<div class="card"><h3>Promedio por ARC</h3></div>');
     ARC_KEYS.forEach(k=>{
-      c.appendChild(el('<div class="arcbar-row"><div class="arcbar-label">'+ARC_LABELS[k]+'</div><div class="arcbar-track"><div class="arcbar-fill" style="width:'+(prom[k]*10)+'%"></div></div><div class="arcbar-val">'+prom[k]+'/10</div></div>'));
+      const pts = ptsArc(prom[k], k);
+      c.appendChild(el('<div class="arcbar-row"><div class="arcbar-label">'+ARC_LABELS[k]+' <span class="small">('+PESOS_ARC[k]+'% del total)</span></div><div class="arcbar-track"><div class="arcbar-fill" style="width:'+(prom[k]*10)+'%"></div></div><div class="arcbar-val">'+prom[k]+'/10 · '+pts+' pts</div></div>'));
     });
     wrap.appendChild(c);
 
